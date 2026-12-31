@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DREAM HOME 3D Multiplayer</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#75c8ee;font-family:system-ui,"Noto Sans Bengali",sans-serif}
+#hud{position:fixed;z-index:5;inset:0;pointer-events:none;color:white;text-shadow:0 2px 3px #163c28}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;background:linear-gradient(#123b2acc,transparent)}
+h1{font-size:clamp(17px,4vw,25px);margin:0;color:#fff0ac}.stats{display:flex;gap:6px;flex-wrap:wrap}.pill{background:#164c35d9;border:1px solid #ffffff66;border-radius:20px;padding:5px 9px;font-size:12px}
+#hint{position:absolute;left:50%;top:66px;transform:translateX(-50%);background:#143e2dcc;padding:7px 12px;border-radius:12px;font-size:12px;white-space:nowrap}
+#controls{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:7px;flex-wrap:wrap;pointer-events:auto;padding:0 8px}
+button{border:0;border-radius:13px;background:#f6cb51;color:#38290c;padding:10px 12px;font-weight:800;box-shadow:0 3px #9c6c1e;font-size:13px}
+#msg{position:absolute;bottom:65px;left:50%;transform:translateX(-50%);background:#123b2cdd;border-radius:12px;padding:8px 12px;font-size:12px;max-width:90%;text-align:center}
+#join{position:fixed;z-index:10;inset:0;background:#102f22eF;display:grid;place-items:center;color:white}
+#joinbox{width:min(88vw,380px);background:#20583b;border:1px solid #ffffff55;border-radius:20px;padding:20px;box-shadow:0 12px 40px #0005}
+input{width:100%;box-sizing:border-box;margin:6px 0 12px;padding:12px;border:0;border-radius:10px;font:inherit}
+#join button{width:100%}.small{font-size:12px;opacity:.85;line-height:1.5}
+#net{position:fixed;z-index:8;right:8px;top:58px;background:#7a351ddd;color:white;border-radius:12px;padding:6px 9px;font-size:11px;pointer-events:none}
+canvas{display:block;touch-action:none}
+</style>
+</head><body>
+<div id="join"><div id="joinbox"><h2>🏡 DREAM HOME 3D</h2><p>রায়হান ও জান্নাতির একই স্বপ্নের গ্রাম</p>
+<label>তোমার নাম</label><input id="player" placeholder="রায়হান অথবা জান্নাতি">
+<label>একই খামারের কোড (দুই ফোনে একই)</label><input id="room" value="DREAMHOME01">
+<label>অনলাইন সার্ভারের ঠিকানা</label><input id="server" value="https://dream-home-server-n9u3.onrender.com">
+<button id="enter">অনলাইনে প্রবেশ</button>
+<p class="small">দুই ফোনে একই সার্ভার ঠিকানা ও খামারের কোড ব্যবহার করো। সার্ভার চালু না থাকলে অনলাইন খেলা হবে না।</p></div></div>
+<div id="net">● সংযোগ নেই</div>
+<div id="hud"><header><h1>🏡 DREAM HOME</h1><div class="stats"><span class="pill">🪙 <b id="coins">120</b></span><span class="pill">⭐ <b id="level">1</b>/20</span><span class="pill">📦 <b id="silo">0</b></span><span class="pill">👥 <b id="players">0</b></span></div></header>
+<div id="hint">আঙুল দিয়ে দৃশ্য ঘোরাও · দুই আঙুলে জুম</div><div id="msg">একই খামারে দুজন একসঙ্গে কাজ করো!</div>
+<div id="controls"><button id="plant">🌱 বীজ লাগাও</button><button id="harvest">🌾 ফসল কাটো</button><button id="build">🏠 বাড়ি বড় করো</button><button id="gift">🌸 ফুল দাও</button></div></div>
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x83d2f4);scene.fog=new THREE.Fog(0x83d2f4,45,115);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,250);camera.position.set(18,17,23);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=10;controls.maxDistance=55;
+scene.add(new THREE.HemisphereLight(0xdff5ff,0x477044,2));const sun=new THREE.DirectionalLight(0xfff1cf,2.3);sun.position.set(-15,28,12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
+function box(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+function ground(w,d,color,x=0,z=0){return box(w,.35,d,mat(color),x,-.2,z)}ground(100,100,0x69b957);
+const hillMat=mat(0x39864b);for(let i=0;i<7;i++){const h=new THREE.Mesh(new THREE.SphereGeometry(8+i%3*2,24,16),hillMat);h.scale.set(1.8,.55,1);h.position.set(-38+i*13,4,-37-(i%2)*7);scene.add(h)}
+const pond=new THREE.Mesh(new THREE.CylinderGeometry(8,8,.22,48),new THREE.MeshStandardMaterial({color:0x28a9bd,roughness:.2,metalness:.15}));pond.position.set(23,.02,16);pond.scale.z=.72;pond.receiveShadow=true;scene.add(pond);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(8,.55,8,64),mat(0xa4cf78));ring.rotation.x=Math.PI/2;ring.position.set(23,.15,16);ring.scale.set(1,.72,1);scene.add(ring);
+function tree(x,z,s=1){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.28*s,.42*s,3*s,8),mat(0x79502e));trunk.position.set(x,1.5*s,z);trunk.castShadow=true;scene.add(trunk);for(let j=0;j<3;j++){const crown=new THREE.Mesh(new THREE.SphereGeometry(1.8*s,12,10),mat([0x287b39,0x368d42,0x4b9c45][j]));crown.position.set(x+(j-1)*.7*s,3.4*s+j*.35*s,z+(j%2)*.4*s);crown.castShadow=true;scene.add(crown)}}
+for(let i=0;i<22;i++)tree(-43+(i%8)*5,-26+Math.floor(i/8)*6,.8+(i%3)*.15);for(let i=0;i<16;i++)tree(32+(i%4)*4,-25+Math.floor(i/4)*7,.85);
+function bamboo(x,z){for(let i=0;i<8;i++){const b=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,5+(i%3),8),mat(0x3e8b42));b.position.set(x+(i%4)*.5,2.5,z+Math.floor(i/4)*.5);scene.add(b);for(let y=1;y<5;y++)box(.8,.07,.08,mat(0x75b84b),x+(i%4)*.5+.35,y,z+Math.floor(i/4)*.5)}}bamboo(-22,5);
+box(8,4,7,mat(0xe8d7ad),-2,2,1);const roof=new THREE.Mesh(new THREE.ConeGeometry(6.5,3.1,4),mat(0xa83225));roof.rotation.y=Math.PI/4;roof.position.set(-2,5.4,1);roof.scale.set(1,.65,.8);roof.castShadow=true;scene.add(roof);box(1.4,2.4,.15,mat(0x68442b),-2,1.2,4.58);
+const plots=[];for(let i=0;i<6;i++){const x=-20+(i%3)*5,z=13+Math.floor(i/3)*5;const soil=box(4,.25,4,mat(0x80502e),x,.08,z);plots.push({soil,state:0,plants:[]})}
+function crop(p){p.plants.forEach(o=>scene.remove(o));p.plants=[];if(p.state){for(let j=0;j<5;j++){const stem=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,.7+p.state*.25,6),mat(0x318c38));stem.position.set(p.soil.position.x-1.2+(j%3)*1.1,.55+p.state*.15,p.soil.position.z-.8+Math.floor(j/3)*1.4);scene.add(stem);p.plants.push(stem);if(p.state===3){const head=new THREE.Mesh(new THREE.SphereGeometry(.22,8,8),mat(0xe8c94a));head.position.copy(stem.position);head.position.y+=.5;scene.add(head);p.plants.push(head)}}}}
+let coins=120,level=1,silo=0,house=0,playerName='',roomCode='',socket=null,applying=false;
+function message(t){document.querySelector('#msg').textContent=t}
+function update(){document.querySelector('#coins').textContent=coins;document.querySelector('#level').textContent=level;document.querySelector('#silo').textContent=silo}
+function applyState(s){if(!s)return;applying=true;coins=s.coins;level=s.level;silo=s.silo;house=s.house||0;(s.plots||[]).forEach((v,i)=>{if(plots[i]){plots[i].state=v;crop(plots[i])}});update();applying=false}
+function sendAction(type){if(!socket?.connected){message('সার্ভার সংযোগ নেই—কাজটি সিঙ্ক হয়নি।');return false}socket.emit('farm:action',{room:roomCode,type,player:playerName});return true}
+function plant(){if(!sendAction('plant'))return;message('বীজ লাগানোর অনুরোধ পাঠানো হয়েছে…')}
+function harvest(){if(!sendAction('harvest'))return;message('ফসল কাটার অনুরোধ পাঠানো হয়েছে…')}
+function build(){if(!sendAction('build'))return;message('বাড়ি বড় করার অনুরোধ পাঠানো হয়েছে…')}
+function gift(){if(!sendAction('gift'))return;message(playerName+' ফুল দেওয়ার মুহূর্ত পাঠাল ❤️')}
+document.querySelector('#plant').onclick=plant;document.querySelector('#harvest').onclick=harvest;document.querySelector('#build').onclick=build;document.querySelector('#gift').onclick=gift;
+document.querySelector('#enter').onclick=()=>{playerName=document.querySelector('#player').value.trim();roomCode=document.querySelector('#room').value.trim();let url=document.querySelector('#server').value.trim().replace(/\/+$/,'');if(!playerName||!roomCode||!url)return alert('নাম, খামারের কোড ও সার্ভারের ঠিকানা লিখো');try{socket=io(url,{transports:['websocket','polling'],timeout:12000})}catch(e){return alert('সার্ভারের ঠিকানা ঠিক নয়')}socket.on('connect',()=>{socket.emit('farm:join',{room:roomCode,player:playerName});document.querySelector('#net').textContent='● অনলাইনে যুক্ত';document.querySelector('#net').style.background='#176b39dd';document.querySelector('#join').style.display='none';message('একই পৃথিবীতে স্বাগতম, '+playerName+'!')});socket.on('connect_error',()=>{document.querySelector('#net').textContent='● সংযোগ ব্যর্থ';message('সার্ভারে সংযোগ করা যায়নি। সার্ভার URL পরীক্ষা করো।')});socket.on('disconnect',()=>{document.querySelector('#net').textContent='● সংযোগ বিচ্ছিন্ন';document.querySelector('#net').style.background='#7a351ddd'});socket.on('farm:state',s=>{applyState(s);document.querySelector('#players').textContent=s.players??0});socket.on('farm:event',e=>{if(e.player!==playerName)message(e.player+' '+e.message)});};
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
